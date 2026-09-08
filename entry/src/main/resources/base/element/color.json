@@ -1,0 +1,24 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#F5F7FA"
+    },
+    {
+      "name": "color_primary",
+      "value": "#1565C0"
+    },
+    {
+      "name": "color_q1",
+      "value": "#2196F3"
+    },
+    {
+      "name": "color_q2",
+      "value": "#FF9800"
+    },
+    {
+      "name": "color_q3",
+      "value": "#4CAF50"
+    }
+  ]
+}

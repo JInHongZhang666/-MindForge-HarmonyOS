@@ -1,0 +1,19 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/MainPage",
+    "pages/LearningSpace",
+    "pages/QuizPage",
+    "pages/ReportPage",
+    "pages/ReportDetailPage",
+    "pages/ProfilePage",
+    "pages/DiscussionPage",
+    "pages/SettingsPage",
+    "pages/OnboardingPage",
+    "pages/ReviewPage",
+    "pages/DashboardPage",
+    "pages/AchievementsPage",
+    "pages/LoginPage",
+    "pages/EditProfilePage"
+  ]
+}
