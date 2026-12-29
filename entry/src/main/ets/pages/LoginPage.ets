@@ -1,6 +1,5 @@
 import { router } from '@kit.ArkUI'
-import { photoAccessHelper } from '@kit.MediaLibraryKit'
-import { fileIo } from '@kit.CoreFileKit'
+import { pickAvatarFile, removeAvatarFile } from '../common/AvatarFile'
 import { UserProfile, UserModel } from '../model/UserModel'
 import { StorageService } from '../service/StorageService'
 import { ThemeProvider } from '../common/ThemeProvider'
@@ -11,8 +10,7 @@ import {
   DURATION_NORMAL, CURVE_SPRING, STAGGER_DELAY,
   SHADOW_BTN_GLOW, RADIUS_XL, RADIUS_LG, RADIUS_MD, RADIUS_FULL,
   GLASS_BG_STRONG, GLASS_BG_SUBTLE, BACKDROP_BLUR_MD, GLASS_BORDER_STRONG,
-  COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY,
-  STORAGE_KEY_AVATAR_DIR
+  COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY
 } from '../common/constants'
 import { AppIcon } from '../components/AppIcon'
 import { ICON_SPARKLE } from '../common/Icons'
@@ -23,6 +21,8 @@ struct LoginPage {
   @State selectedAvatar: string = ''
   @State avatarType: string = 'preset'   // 'preset' | 'custom'
   @State customAvatarPath: string = ''
+  @State pickingAvatar: boolean = false
+  private disposed: boolean = false
   @State nickname: string = ''
   @State gender: string = 'secret'
   @State bio: string = ''
@@ -41,6 +41,10 @@ struct LoginPage {
     setTimeout(() => {
       animateTo({ duration: DURATION_NORMAL, curve: CURVE_SPRING }, () => { this.btnOpacity = 1 })
     }, STAGGER_DELAY * 4)
+  }
+
+  aboutToDisappear(): void {
+    this.disposed = true
   }
 
   build() {
@@ -161,6 +165,7 @@ struct LoginPage {
               .backgroundColor(ThemeProvider.brandLight)
               .borderRadius(RADIUS_MD)
               .padding({ left: 12, right: 12 })
+              .enabled(!this.pickingAvatar)
               .onClick(() => { this.pickCustomAvatar() })
             }
             .width('100%')
@@ -195,6 +200,7 @@ struct LoginPage {
                   })
                   .borderRadius(30)
                 }
+                .enabled(!this.pickingAvatar)
                 .onClick(() => {
                   this.selectedAvatar = preset.id
                   this.avatarType = 'preset'
@@ -314,7 +320,7 @@ struct LoginPage {
           })
           .borderRadius(25)
           .shadow(SHADOW_BTN_GLOW)
-          .enabled(this.nickname.trim().length >= 2)
+          .enabled(!this.pickingAvatar && this.nickname.trim().length >= 2)
           .opacity(this.btnOpacity > 0 ? (this.nickname.trim().length >= 2 ? 1 : 0.45) : 0)
           .margin({ bottom: 40 })
           .onClick(() => {
@@ -369,56 +375,24 @@ struct LoginPage {
   }
 
   private async pickCustomAvatar(): Promise<void> {
+    if (this.pickingAvatar) return
+    this.pickingAvatar = true
     try {
-      const context = getContext(this)
-      const phHelper = photoAccessHelper.getPhotoAccessHelper(context)
-      const picker = new photoAccessHelper.PhotoViewPicker()
-      const pickResult = await picker.select({
-        MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE,
-        maxSelectNumber: 1
-      })
-      if (pickResult.photoUris.length === 0) return
-
-      const srcUri = pickResult.photoUris[0]
-      const ts = Date.now()
-      const fileName = `avatar_${ts}.jpg`
-      const avatarDir = context.filesDir + '/' + STORAGE_KEY_AVATAR_DIR
-
-      try {
-        fileIo.mkdirSync(avatarDir, true)
-      } catch (_) {
-        // 目录已存在
+      const destPath: string = await pickAvatarFile(getContext(this).filesDir)
+      if (!destPath) return
+      if (this.disposed) {
+        await removeAvatarFile(destPath)
+        return
       }
 
-      const destPath = avatarDir + '/' + fileName
-      const srcFile = fileIo.openSync(srcUri, fileIo.OpenMode.READ_ONLY)
-      const destFile = fileIo.openSync(destPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY)
-
-      const bufSize = 4096
-      const buf = new ArrayBuffer(bufSize)
-      let readLen: number
-      while ((readLen = fileIo.readSync(srcFile.fd, buf, { length: bufSize })) > 0) {
-        if (readLen < bufSize) {
-          fileIo.writeSync(destFile.fd, buf.slice(0, readLen))
-        } else {
-          fileIo.writeSync(destFile.fd, buf)
-        }
-      }
-      fileIo.closeSync(srcFile)
-      fileIo.closeSync(destFile)
-
-      if (this.customAvatarPath) {
-        try {
-          fileIo.unlinkSync(this.customAvatarPath)
-        } catch (_) {
-          // 文件不存在
-        }
-      }
-
+      const oldPath: string = this.customAvatarPath
       this.customAvatarPath = destPath
       this.avatarType = 'custom'
+      await removeAvatarFile(oldPath)
     } catch (_) {
-      // 选择取消或失败
+      // 选择取消或失败，保持当前状态
+    } finally {
+      if (!this.disposed) this.pickingAvatar = false
     }
   }
 
